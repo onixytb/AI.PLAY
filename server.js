@@ -8,13 +8,12 @@ const crypto = require("crypto");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+const GROQ_API_KEY = process.env.GROQ_API_KEY;
+const GROQ_MODEL = "openai/gpt-oss-120b";
 
 const SPOTIFY_CLIENT_ID = process.env.SPOTIFY_CLIENT_ID;
 const SPOTIFY_CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET;
 const SPOTIFY_REDIRECT_URI = process.env.SPOTIFY_REDIRECT_URI;
-
 const SESSION_SECRET = process.env.SESSION_SECRET;
 
 const sessions = new Map();
@@ -26,26 +25,26 @@ app.use(express.static(path.join(__dirname, "public")));
 const SYSTEM_PROMPT = `
 Tu es AI.PLAY, un assistant musical intégré à Spotify.
 
-Ton rôle est de comprendre les demandes musicales des utilisateurs
-et de créer des playlists adaptées à leurs goûts.
+Tu aides les utilisateurs à découvrir de la musique
+et à créer des playlists adaptées à leurs goûts.
 
-Tu dois répondre uniquement avec un JSON valide de cette forme :
+Réponds uniquement avec un JSON valide :
 
 {
-  "reply": "Ton message destiné à l'utilisateur",
+  "reply": "Ton message",
   "playlist": {
     "name": "Nom de la playlist",
-    "description": "Description de la playlist",
+    "description": "Description",
     "tracks": [
       {
-        "artist": "Nom de l'artiste",
-        "title": "Nom de la chanson"
+        "artist": "Artiste",
+        "title": "Chanson"
       }
     ]
   }
 }
 
-Si l'utilisateur ne demande pas de playlist, utilise :
+Si aucune playlist n'est demandée :
 
 {
   "reply": "Ta réponse",
@@ -54,12 +53,10 @@ Si l'utilisateur ne demande pas de playlist, utilise :
 
 Règles :
 - Réponds en français.
-- Comprends les artistes, les genres et les ambiances musicales.
-- Pour une playlist, propose environ 15 à 25 chansons.
-- Ne crée pas de playlist si l'utilisateur ne le demande pas.
-- Ne prétends jamais qu'une playlist a été créée si ce n'est pas le cas.
+- Propose environ 15 à 20 chansons.
 - N'invente pas de titres de chansons.
-- Le JSON doit être valide, sans texte autour.
+- Ne prétends jamais avoir créé une playlist si ce n'est pas fait.
+- Le JSON doit être valide.
 `;
 
 function getSessionId(req, res) {
@@ -77,13 +74,10 @@ function getSessionId(req, res) {
         .update(sessionId)
         .digest("hex");
 
-      const sigBuffer = Buffer.from(signature);
-      const expectedBuffer = Buffer.from(expected);
+      const a = Buffer.from(signature);
+      const b = Buffer.from(expected);
 
-      if (
-        sigBuffer.length === expectedBuffer.length &&
-        crypto.timingSafeEqual(sigBuffer, expectedBuffer)
-      ) {
+      if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
         return sessionId;
       }
     }
@@ -105,10 +99,10 @@ function getSessionId(req, res) {
 }
 
 function getSession(req, res) {
-  const sessionId = getSessionId(req, res);
+  const id = getSessionId(req, res);
 
-  if (!sessions.has(sessionId)) {
-    sessions.set(sessionId, {
+  if (!sessions.has(id)) {
+    sessions.set(id, {
       spotifyAccessToken: null,
       spotifyRefreshToken: null,
       spotifyExpiresAt: 0,
@@ -116,7 +110,7 @@ function getSession(req, res) {
     });
   }
 
-  return sessions.get(sessionId);
+  return sessions.get(id);
 }
 
 function spotifyConfigured() {
@@ -143,22 +137,25 @@ async function getSpotifyToken(session) {
     `${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`
   ).toString("base64");
 
-  const response = await fetch("https://accounts.spotify.com/api/token", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${credentials}`,
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: new URLSearchParams({
-      grant_type: "refresh_token",
-      refresh_token: session.spotifyRefreshToken
-    })
-  });
+  const response = await fetch(
+    "https://accounts.spotify.com/api/token",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${credentials}`,
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: session.spotifyRefreshToken
+      })
+    }
+  );
 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error_description || "Impossible de renouveler le token Spotify.");
+    throw new Error(data.error_description || "Erreur Spotify.");
   }
 
   session.spotifyAccessToken = data.access_token;
@@ -197,7 +194,7 @@ async function spotifyRequest(session, endpoint, options = {}) {
 
   if (!response.ok) {
     throw new Error(
-      data.error?.message || "Erreur lors de la communication avec Spotify."
+      data.error?.message || "Erreur Spotify."
     );
   }
 
@@ -232,10 +229,10 @@ async function createSpotifyPlaylist(session, playlistData) {
       `/search?q=${query}&type=track&limit=1`
     );
 
-    const foundTrack = search.tracks?.items?.[0];
+    const found = search.tracks?.items?.[0];
 
-    if (foundTrack) {
-      trackUris.push(foundTrack.uri);
+    if (found) {
+      trackUris.push(found.uri);
     }
   }
 
@@ -260,18 +257,19 @@ async function createSpotifyPlaylist(session, playlistData) {
   };
 }
 
-// Vérification du serveur
+// État du serveur
 app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
-    app: "AI.PLAY"
+    app: "AI.PLAY",
+    provider: "Groq"
   });
 });
 
 // Connexion Spotify
 app.get("/auth/spotify", (req, res) => {
   if (!spotifyConfigured()) {
-    return res.status(500).send("La configuration Spotify est incomplète.");
+    return res.status(500).send("Configuration Spotify incomplète.");
   }
 
   const sessionId = getSessionId(req, res);
@@ -301,7 +299,7 @@ app.get("/auth/spotify", (req, res) => {
   );
 });
 
-// Retour après connexion Spotify
+// Retour Spotify
 app.get("/auth/spotify/callback", async (req, res) => {
   try {
     const { code, state, error } = req.query;
@@ -313,20 +311,20 @@ app.get("/auth/spotify/callback", async (req, res) => {
     const pending = pendingStates.get(state);
 
     if (!pending) {
-      return res.status(400).send("État de connexion invalide ou expiré.");
+      return res.status(400).send("État Spotify invalide.");
     }
 
     pendingStates.delete(state);
 
-    if (Date.now() - pending.createdAt > 10 * 60 * 1000) {
-      return res.status(400).send("La connexion a expiré. Réessaie.");
+    if (Date.now() - pending.createdAt > 600000) {
+      return res.status(400).send("Connexion expirée.");
     }
 
     const credentials = Buffer.from(
       `${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`
     ).toString("base64");
 
-    const tokenResponse = await fetch(
+    const response = await fetch(
       "https://accounts.spotify.com/api/token",
       {
         method: "POST",
@@ -342,28 +340,23 @@ app.get("/auth/spotify/callback", async (req, res) => {
       }
     );
 
-    const tokenData = await tokenResponse.json();
+    const data = await response.json();
 
-    if (!tokenResponse.ok) {
-      throw new Error(
-        tokenData.error_description || "Connexion Spotify impossible."
-      );
+    if (!response.ok) {
+      throw new Error(data.error_description || "Erreur Spotify.");
     }
 
     const session = sessions.get(pending.sessionId);
 
     if (!session) {
-      throw new Error("Session introuvable. Réessaie de te connecter.");
+      throw new Error("Session introuvable.");
     }
 
-    session.spotifyAccessToken = tokenData.access_token;
-    session.spotifyRefreshToken = tokenData.refresh_token;
-    session.spotifyExpiresAt = Date.now() + tokenData.expires_in * 1000;
+    session.spotifyAccessToken = data.access_token;
+    session.spotifyRefreshToken = data.refresh_token;
+    session.spotifyExpiresAt = Date.now() + data.expires_in * 1000;
 
-    const user = await spotifyRequest(
-      session,
-      "/me"
-    );
+    const user = await spotifyRequest(session, "/me");
 
     session.user = {
       id: user.id,
@@ -373,7 +366,7 @@ app.get("/auth/spotify/callback", async (req, res) => {
 
     res.redirect("/?spotify=connected");
   } catch (error) {
-    console.error("Erreur Spotify callback :", error.message);
+    console.error("Spotify callback:", error.message);
     res.redirect("/?spotify=error");
   }
 });
@@ -397,17 +390,15 @@ app.post("/api/spotify/logout", (req, res) => {
   session.spotifyExpiresAt = 0;
   session.user = null;
 
-  res.json({
-    success: true
-  });
+  res.json({ success: true });
 });
 
-// Chat AI.PLAY
+// Chat AI avec Groq
 app.post("/api/chat", async (req, res) => {
   try {
-    if (!OPENAI_API_KEY) {
+    if (!GROQ_API_KEY) {
       return res.status(500).json({
-        error: "La clé API OpenAI n'est pas configurée sur le serveur."
+        error: "GROQ_API_KEY n'est pas configurée dans Render."
       });
     }
 
@@ -433,16 +424,16 @@ app.post("/api/chat", async (req, res) => {
           }))
       : [];
 
-    const openaiResponse = await fetch(
-      "https://api.openai.com/v1/chat/completions",
+    const response = await fetch(
+      "https://api.groq.com/openai/v1/chat/completions",
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${OPENAI_API_KEY}`,
+          Authorization: `Bearer ${GROQ_API_KEY}`,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: OPENAI_MODEL,
+          model: GROQ_MODEL,
           messages: [
             {
               role: "system",
@@ -454,37 +445,32 @@ app.post("/api/chat", async (req, res) => {
               content: message.slice(0, 4000)
             }
           ],
-          temperature: 0.7,
           response_format: {
             type: "json_object"
-          }
+          },
+          temperature: 0.7,
+          max_completion_tokens: 3000
         })
       }
     );
 
-    const openaiData = await openaiResponse.json();
+    const data = await response.json();
 
-    if (!openaiResponse.ok) {
-      console.error("Erreur OpenAI :", openaiData);
+    if (!response.ok) {
+      console.error("Erreur Groq:", data);
+
       return res.status(500).json({
-        error: openaiData.error?.message || "Erreur avec OpenAI."
+        error: data.error?.message || "Erreur Groq."
       });
     }
 
-    const content = openaiData.choices?.[0]?.message?.content;
+    const content = data.choices?.[0]?.message?.content;
 
     if (!content) {
-      throw new Error("Réponse vide de l'intelligence artificielle.");
+      throw new Error("Réponse vide de Groq.");
     }
 
-    let aiResult;
-
-    try {
-      aiResult = JSON.parse(content);
-    } catch {
-      throw new Error("La réponse de l'IA n'est pas au bon format.");
-    }
-
+    const aiResult = JSON.parse(content);
     let playlistResult = null;
 
     if (
@@ -498,7 +484,7 @@ app.post("/api/chat", async (req, res) => {
         return res.json({
           reply:
             (aiResult.reply || "Voici ta playlist !") +
-            "\n\nConnecte d'abord ton compte Spotify pour créer cette playlist.",
+            "\n\nConnecte ton compte Spotify pour la créer.",
           playlist: aiResult.playlist,
           spotifyConnected: false
         });
@@ -510,13 +496,12 @@ app.post("/api/chat", async (req, res) => {
           aiResult.playlist
         );
       } catch (error) {
-        console.error("Erreur création playlist :", error.message);
+        console.error("Création playlist:", error.message);
 
         return res.json({
           reply:
-            (aiResult.reply || "J'ai préparé ta playlist.") +
-            "\n\nJe n'ai pas réussi à la créer sur Spotify : " +
-            error.message,
+            (aiResult.reply || "Playlist préparée.") +
+            "\n\nErreur Spotify : " + error.message,
           playlist: aiResult.playlist,
           spotifyConnected: true,
           playlistCreated: false
@@ -525,7 +510,7 @@ app.post("/api/chat", async (req, res) => {
     }
 
     res.json({
-      reply: aiResult.reply || "Voilà ce que j'ai trouvé pour toi !",
+      reply: aiResult.reply || "Voilà !",
       playlist: aiResult.playlist || null,
       playlistResult,
       playlistCreated: Boolean(playlistResult),
@@ -533,11 +518,12 @@ app.post("/api/chat", async (req, res) => {
         getSession(req, res).spotifyRefreshToken
       )
     });
+
   } catch (error) {
-    console.error("Erreur chat :", error);
+    console.error("Erreur chat:", error);
 
     res.status(500).json({
-      error: error.message || "Une erreur est survenue."
+      error: error.message || "Erreur interne."
     });
   }
 });
@@ -547,25 +533,25 @@ app.use((req, res) => {
   res.status(404).send("Page introuvable.");
 });
 
-// Gestion des erreurs
+// Erreurs serveur
 app.use((err, req, res, next) => {
-  console.error("Erreur serveur :", err);
+  console.error("Erreur serveur:", err);
 
   res.status(500).json({
-    error: "Une erreur interne est survenue."
+    error: "Erreur interne du serveur."
   });
 });
 
-// Nettoyage des états de connexion expirés
+// Nettoyage des connexions expirées
 setInterval(() => {
   const now = Date.now();
 
   for (const [state, data] of pendingStates.entries()) {
-    if (now - data.createdAt > 10 * 60 * 1000) {
+    if (now - data.createdAt > 600000) {
       pendingStates.delete(state);
     }
   }
-}, 60 * 1000);
+}, 60000);
 
 // Démarrage
 app.listen(PORT, () => {
