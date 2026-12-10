@@ -80,7 +80,6 @@ function renderMessage(message) {
     const avatar = document.createElement("div");
     avatar.className = "message-avatar";
     avatar.textContent = "♫";
-
     wrapper.appendChild(avatar);
   }
 
@@ -92,7 +91,6 @@ function showConversation() {
   messagesElement.innerHTML = "";
 
   const hasMessages = currentConversation.messages.length > 0;
-
   welcome.classList.toggle("hidden", hasMessages);
 
   currentConversation.messages.forEach(renderMessage);
@@ -180,8 +178,8 @@ function showTyping() {
 
   typing.appendChild(avatar);
   typing.appendChild(text);
-
   messagesElement.appendChild(typing);
+
   chatArea.scrollTop = chatArea.scrollHeight;
 }
 
@@ -204,7 +202,6 @@ async function sendMessage(text) {
   const previousMessages = [...currentConversation.messages];
 
   welcome.classList.add("hidden");
-
   addMessage("user", message);
 
   if (currentConversation.messages.length === 1) {
@@ -249,6 +246,35 @@ async function sendMessage(text) {
     removeTyping();
 
     addMessage("assistant", data.reply);
+
+    if (data.playlistCreated && data.playlistResult) {
+      const result = data.playlistResult;
+
+      let playlistMessage =
+        "🎵 **Playlist créée sur Spotify !**\n\n" +
+        "**" + result.name + "**\n" +
+        result.tracksAdded + " chansons ajoutées.";
+
+      if (result.url) {
+        playlistMessage += "\n\n👉 [Ouvrir ma playlist Spotify](" +
+          result.url + ")";
+      }
+
+      addMessage("assistant", playlistMessage);
+
+    } else if (data.playlist && !data.playlistCreated) {
+      if (data.spotifyConnected) {
+        addMessage(
+          "assistant",
+          "La playlist a été préparée, mais Spotify n'a pas confirmé sa création. Consulte le message d'erreur ci-dessus."
+        );
+      } else {
+        addMessage(
+          "assistant",
+          "Connecte ton compte Spotify pour créer cette playlist automatiquement."
+        );
+      }
+    }
 
     updateConversation();
 
@@ -298,9 +324,7 @@ newChatButton.addEventListener("click", () => {
   welcome.classList.remove("hidden");
 
   renderHistory();
-
   sidebar.classList.remove("open");
-  input.focus();
 });
 
 document.getElementById("homeButton").addEventListener("click", () => {
@@ -335,4 +359,3 @@ renderHistory();
 showConversation();
 
 console.log("AI.PLAY est prêt.");
-
