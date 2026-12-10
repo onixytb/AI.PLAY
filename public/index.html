@@ -1,1 +1,139 @@
 
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#121212">
+  <meta name="description" content="AI.PLAY, ton assistant musical intelligent.">
+  <title>AI.PLAY — Your Music AI</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <aside class="sidebar" id="sidebar">
+    <a class="logo" href="#">
+      <span class="logo-icon">♫</span>
+      <span>AI.PLAY</span>
+    </a>
+
+    <button class="new-chat" id="newChat">
+      <span>＋</span> Nouvelle conversation
+    </button>
+
+    <div class="side-section">
+      <p class="side-label">ESPACE MUSICAL</p>
+
+      <button class="nav-item active" id="homeButton">
+        <span>✦</span> Assistant IA
+      </button>
+
+      <button class="nav-item" id="historyButton">
+        <span>◷</span> Historique
+      </button>
+    </div>
+
+    <div class="history-section">
+      <p class="side-label">RÉCENT</p>
+      <div id="historyList" class="history-list">
+        <p class="empty-history">Tes conversations apparaîtront ici.</p>
+      </div>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="spotify-status">
+        <span class="status-dot"></span>
+        <span>Spotify non connecté</span>
+      </div>
+      <p class="spotify-note">La connexion Spotify sera disponible après configuration de l'API.</p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-menu" id="menuButton" aria-label="Ouvrir le menu">☰</button>
+
+      <div class="page-heading">
+        <span class="top-tag">YOUR PERSONAL MUSIC AI</span>
+        <h2>Assistant musical</h2>
+      </div>
+
+      <div class="profile">AI</div>
+    </header>
+
+    <section class="chat-area" id="chatArea">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">♫</div>
+
+        <span class="welcome-tag">AI MUSIC ASSISTANT</span>
+
+        <h1>Ta musique.<br><span>Ton imagination.</span></h1>
+
+        <p>Décris ce que tu veux écouter. Je t'aide à créer la playlist parfaite.</p>
+
+        <div class="suggestions">
+          <button class="suggestion" data-prompt="Propose-moi une playlist de rap français avec Ninho, Gazo et Werenoi.">
+            <span class="suggestion-icon">🎤</span>
+            <span>
+              <strong>Rap français</strong>
+              <small>Ninho, Gazo, Werenoi...</small>
+            </span>
+          </button>
+
+          <button class="suggestion" data-prompt="Je veux une playlist de rap américain old school avec les grands classiques.">
+            <span class="suggestion-icon">🔥</span>
+            <span>
+              <strong>Old School</strong>
+              <small>Les classiques du rap</small>
+            </span>
+          </button>
+
+          <button class="suggestion" data-prompt="Crée-moi une playlist chill et mélancolique pour le soir.">
+            <span class="suggestion-icon">🌙</span>
+            <span>
+              <strong>Chill & Mood</strong>
+              <small>Une ambiance tranquille</small>
+            </span>
+          </button>
+
+          <button class="suggestion" data-prompt="Propose-moi une playlist motivante avec du rap énergique.">
+            <span class="suggestion-icon">⚡</span>
+            <span>
+              <strong>Motivation</strong>
+              <small>Pour donner le maximum</small>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="messages" id="messages"></div>
+    </section>
+
+    <div class="composer-wrapper">
+      <div class="composer">
+        <textarea
+          id="messageInput"
+          rows="1"
+          maxlength="2000"
+          placeholder="Décris la playlist que tu imagines..."
+          aria-label="Ton message"
+        ></textarea>
+
+        <button id="sendButton" aria-label="Envoyer le message">
+          <span>↑</span>
+        </button>
+      </div>
+
+      <p class="composer-info">AI.PLAY peut faire des erreurs. Vérifie les titres proposés.</p>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
